@@ -25,7 +25,9 @@
                              (:file "package")
                              (:file "util")
                              (:file "otel")
-                             (:file "span"))))
+                             (:file "exporter")
+                             (:file "span")
+                             (:file "auto"))))
   :description ""
   :in-order-to ((test-op (test-op "cl-opentelemetry/tests"))))
 

@@ -45,58 +45,41 @@
   "Starts the exporter loop for the given TRACER instance.
   If BACKGROUND is true (the default), runs the exporter in a new thread.
   Otherwise, runs in the current thread (blocking)."
-  (flet ((exporter-loop ()
-           (do-run-exporter tracer)))
-    (if background
-        (progn
-          (when (and (exporter-thread tracer) (bt2:thread-alive-p (exporter-thread tracer)))
-            (error "Exporter thread is already running for this tracer."))
-          (setf (exporter-thread tracer)
-                (bt2:make-thread (serapeum:dynamic-closure '(*resource* *scope*) #'exporter-loop) :name "OTLP Exporter Thread")))
-        (exporter-loop)))) ; Run in current thread if background is nil
+  (if background
+      (progn
+        (when (and (exporter-thread tracer) (bt2:thread-alive-p (exporter-thread tracer)))
+          (error "Exporter thread is already running for this tracer."))
+        (setf (exporter-thread tracer)
+              (bt2:make-thread (serapeum:dynamic-closure '(*resource* *scope*) #'exporter-loop) :name "OTLP Exporter Thread")))
+      (do-run-exporter tracer export-fn))) ; Run in current thread if background is nil
 
-(defmethod do-run-exporter ((tracer tracer))
+(defmethod do-run-exporter ((tracer tracer) export-fn)
   "Consumes serialized trace data from the specified CHANNEL and sends it
   via HTTP/protobuf to the OTLP-ENDPOINT. Batches spans before sending based on max spans per batch or timeout.
 
   This function runs in a loop and is intended to be run in a separate thread
   (usually managed by the 'tracer' class instance).
   It blocks until data is available on the channel."
-  (let ((span-buffer (list))
-        (span-count 0)
-        (last-export-time (timestamp-seconds)))
-    (loop
-      do (progn
-           (unless (tracer-channel tracer)
-             (error "Trace channel is not provided or initialized."))
-           (unless *resource*
-             (error "resource is nil"))
-           (unless *scope*
-             (error "scope is nil"))
-           (alexandria:when-let ((span (calispel:? (tracer-channel tracer) 0.1)))
-             (push span span-buffer)
-             (incf span-count))
-           (when (or (>= span-count (max-spans-per-batch tracer))
-                     (>= (- (timestamp-seconds) last-export-time) (max-export-timeout tracer)))
-             (when (> (length span-buffer) 0)
-               (log:debug "sending spans")
-               (progn
-                 (let* ((scope-spans (otel.trace:make-scope-spans :scope *scope*
-                                                                  :spans span-buffer))
-                        (resource-spans (otel.trace:make-resource-spans :resource *resource*
-                                                                        :scope-spans (list scope-spans)))
-                        (raw-req (otel.service.trace:make-export-trace-service-request :resource-spans (list resource-spans)))
-                        (request-content (cl-protobufs:serialize-to-bytes raw-req 'otel.service.trace:export-trace-service-request)))
-                   (multiple-value-bind (body status)
-                       (handler-case
-                           (dexador:post (otlp-endpoint tracer)
-                                         :headers '((:content-type . "application/x-protobuf"))
-                                         :content request-content)
-                         (error (c)
-                           (let ((err (format nil "Error exporting spans: ~a" c)))
-                             (log:error "exporting spans" err))))))
-                 ;; (let ((decoded-response (cl-protobufs:deserialize-from-bytes 'otel.service.trace:export-trace-service-response body)))
-                 ;;   (log:info "otel collector result" status decoded-response))
+  (unless *sdk-disabled*
+    (let ((span-buffer (list))
+          (span-count 0)
+          (last-export-time (timestamp-seconds)))
+      (loop
+        do (progn
+             (unless (tracer-channel tracer)
+               (error "Trace channel is not provided or initialized."))
+             (unless *resource*
+               (error "resource is nil"))
+             (unless *scope*
+               (error "scope is nil"))
+             (alexandria:when-let ((span (calispel:? (tracer-channel tracer) 0.1)))
+               (push span span-buffer)
+               (incf span-count))
+             (when (or (>= span-count (max-spans-per-batch tracer))
+                       (>= (- (timestamp-seconds) last-export-time) (max-export-timeout tracer)))
+               (when (> (length span-buffer) 0)
+                 (log:debug "sending spans")
+                 (funcall export-fn span-buffer)
 
                  (setf span-buffer nil)
                  (setf span-count 0)

@@ -42,6 +42,7 @@
                  :name "opentelemetry-cl"
                  :version (asdf-version cl-opentelemetry)))
 (defvar *resource* nil)
+(defvar *sdk-disabled* nil)
 
 (defparameter *special-bindings* '(*span* *current-span-id* *trace-id* *tracer* *scope* *resource*)
   "List of special bindings for opentelemetry tracing. Useful with functions like SERAPEUM:DYNAMIC-CLOSURE.")
