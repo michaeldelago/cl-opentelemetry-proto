@@ -1,16 +1,20 @@
 (in-package :opentelemetry)
 
-(defun make-otlp-protobuf-exporter-fn (endpoint headers)
+(defun make-otlp-protobuf-exporter-fn (endpoint headers &key insecure)
   "TODO doc"
-  (lambda (spans)
-    (let* ((scope-spans (otel.trace:make-scope-spans :scope *scope*
-                                                     :spans spans))
-           (resource-spans (otel.trace:make-resource-spans :resource *resource*
-                                                           :scope-spans (list scope-spans)))
-           (raw-req (otel.service.trace:make-export-trace-service-request :resource-spans (list resource-spans)))
-           (request-content (cl-protobufs:serialize-to-bytes raw-req 'otel.service.trace:export-trace-service-request)))
-      (multiple-value-bind (body status)
-          (handler-case
-              (dexador:post endpoint :headers '((:content-type . "application/x-protobuf")) :content request-content)
-            (error (c)
-              (log:error "exporting spans" (princ-to-string c) 'http/protobuf endpoint)))))))
+  (let ((full-headers (push (cons :content-type "application/x-protobuf") headers)))
+    (flet ((serialize-spans-for-export (spans)
+             (serapeum:~> spans
+                          (otel.trace:make-scope-spans :scope *scope* :spans _)
+                          (list)
+                          (otel.trace:make-resource-spans :resource *resource* :scope-spans _)
+                          (list)
+                          (otel.service.trace:make-export-trace-service-request :resource-spans _)
+                          (cl-protobufs:serialize-to-bytes _ 'otel.service.trace:export-trace-service-request))))
+      (lambda (spans)
+        (multiple-value-bind (body status)
+            (handler-case
+                (dexador:post endpoint :headers full-headers :content (serialize-spans-for-export spans) :insecure insecure)
+              (error (c)
+                (log:error "exporting spans" (princ-to-string c) 'http/protobuf endpoint)))
+          (log:trace "exported spans" body status))))))

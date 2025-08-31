@@ -12,22 +12,23 @@
   :serial t
   :components ((:module "src"
                 :serial t
-                :components ((:module "opentelemetry"
-                              :serial t
-                              :components ((:file "common/v1/common")
-                                           (:file "resource/v1/resource")
-                                           (:file "logs/v1/logs")
-                                           (:file "metrics/v1/metrics")
-                                           (:file "trace/v1/trace")
-                                           (:file "collector/logs/v1/logs_service")
-                                           (:file "collector/metrics/v1/metrics_service")
-                                           (:file "collector/trace/v1/trace_service")))
-                             (:file "package")
-                             (:file "util")
-                             (:file "otel")
-                             (:file "exporter")
-                             (:file "span")
-                             (:file "auto"))))
+                :components
+                ((:module "opentelemetry"
+                  :serial t
+                  :components ((:file "common/v1/common")
+                               (:file "resource/v1/resource")
+                               (:file "logs/v1/logs")
+                               (:file "metrics/v1/metrics")
+                               (:file "trace/v1/trace")
+                               (:file "collector/logs/v1/logs_service")
+                               (:file "collector/metrics/v1/metrics_service")
+                               (:file "collector/trace/v1/trace_service"))
+                  (:file "package")
+                  (:file "util")
+                  (:file "otel")
+                  (:file "exporter")
+                  (:file "span")
+                  (:file "auto-config")))))
   :description ""
   :in-order-to ((test-op (test-op "cl-opentelemetry/tests"))))
 
@@ -59,7 +60,9 @@
                 :components ((:file "package")
                              (:file "util")
                              (:file "otel")
-                             (:file "span"))))
+                             (:file "exporter")
+                             (:file "span")
+                             (:file "auto-config"))))
   :description ""
   :in-order-to ((test-op (test-op "cl-opentelemetry/proto/tests"))))
 
