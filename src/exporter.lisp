@@ -1,5 +1,10 @@
 (in-package :opentelemetry)
 
+(defun make-console-exporter-fn ()
+  "Creates an exporter function that logs spans to the console using log:info."
+  (lambda (spans)
+    (log:info "Exporting spans:" spans)))
+
 (defun make-otlp-protobuf-exporter-fn (endpoint headers &key insecure)
   "TODO doc"
   (let ((full-headers (push (cons :content-type "application/x-protobuf") headers)))
