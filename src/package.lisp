@@ -25,7 +25,8 @@
            #:tracer
            #:tracer-channel
            #:with-resource
-           #:with-span))
+           #:with-span
+           #:tracer-from-env))
 
 (in-package :opentelemetry)
 
@@ -33,6 +34,9 @@
 (defmacro asdf-version (system)
   "Get the asdf-version of a system at compile time. Using asdf at runtime is slow and can be problematic."
   (slot-value (asdf:find-system system) 'asdf:version))
+#-asdf
+(defmacro asdf-version (system)
+  "unknown")
 
 
 (defvar *current-span-id* nil)

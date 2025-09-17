@@ -71,16 +71,17 @@
      A plist containing the parsed key-value pairs, or NIL if the environment variable is not set."
   (let ((val (uiop:getenv env-var)))
     (when val
-      (let ((pairs (uiop:split-string val :separator #\,)))
+      (let ((pairs (uiop:split-string val :separator '(#\,))))
         (alexandria:flatten
-         (mapcar (lambda (pair) (uiop:split-string pair :separator #\=)) pairs))))))
+         (mapcar (lambda (pair) (uiop:split-string pair :separator '(#\=))) pairs))))))
 
-(defun env-var-spec-to-binding (var env-var &key type default)
-  (declare (type symbol var)
-           (type string env-var)
-           (type (or null (member boolean integer fixnum real number plist)) type)
-           (values list))
-  "Generates a binding for `let-env` based on the specified environment variable and type.
+(serapeum:eval-always
+  (defun env-var-spec-to-binding (var env-var &key type default)
+    (declare (type symbol var)
+             (type string env-var)
+             (type (or null (member boolean integer fixnum real number plist)) type)
+             (values list))
+    "Generates a binding for `let-env` based on the specified environment variable and type.
 
    This function constructs a list that represents a binding in the form (var value), where `value` is derived from the environment variable `env-var` according to the specified `type` and `default` value.
 
@@ -88,25 +89,25 @@
      var: The symbol to bind.
      env-var: The name of the environment variable to read.
      type: (optional) Specifies how to parse the value. Supported types are:
-       - :boolean: Parses the value as a boolean using `otel-env-boolean`.
-       - :integer, :fixnum, :real, :number: Parses the value as an integer using `otel-env-int`.
-       - :plist: Parses the value as a property list using `otel-env-plist`.
+       - boolean: Parses the value as a boolean using `otel-env-boolean`.
+       - integer, fixnum, real, number: Parses the value as an integer using `otel-env-int`.
+       - plist, :plist: Parses the value as a property list using `otel-env-plist`.
        - Default: Uses `uiop:getenv` directly.
      default: (optional) If provided, uses this value if the environment variable is not set.
 
    Returns:
      A list representing the binding in the form (var value), where `value` is computed based on the environment variable and type."
-  (let ((out (list))
-        (get-val (case type
-                   (boolean                      `(otel-env-boolean ,env-var))
-                   ((integer fixnum real number) `(otel-env-int ,env-var))
-                   (plist                        `(otel-env-plist ,env-var))
-                   (otherwise                    `(uiop:getenv ,env-var)))))
-    (push var out)
-    (if default
-        (push (list 'or get-val default) out)
-        (push get-val out))
-    (reverse out)))
+    (let ((out (list))
+          (get-val (case type
+                     (boolean                      `(otel-env-boolean ,env-var))
+                     ((integer fixnum real number) `(otel-env-int ,env-var))
+                     (plist                        `(otel-env-plist ,env-var))
+                     (otherwise                    `(uiop:getenv ,env-var)))))
+      (push var out)
+      (if default
+          (push (list 'or get-val default) out)
+          (push get-val out))
+      (reverse out))))
 
 (defmacro let-env (bindings &body body)
   "Binds variables based on environment variables, with support for different types and default values.

@@ -13,22 +13,22 @@
   :components ((:module "src"
                 :serial t
                 :components
-                ((:module "opentelemetry"
-                  :serial t
-                  :components ((:file "common/v1/common")
-                               (:file "resource/v1/resource")
-                               (:file "logs/v1/logs")
-                               (:file "metrics/v1/metrics")
-                               (:file "trace/v1/trace")
-                               (:file "collector/logs/v1/logs_service")
-                               (:file "collector/metrics/v1/metrics_service")
-                               (:file "collector/trace/v1/trace_service")))
-                 (:file "package")
-                 (:file "util")
-                 (:file "otel")
-                 (:file "exporter")
-                 (:file "span")
-                 (:file "auto-config"))))
+                        ((:module "opentelemetry"
+                          :serial t
+                          :components ((:file "common/v1/common")
+                                       (:file "resource/v1/resource")
+                                       (:file "logs/v1/logs")
+                                       (:file "metrics/v1/metrics")
+                                       (:file "trace/v1/trace")
+                                       (:file "collector/logs/v1/logs_service")
+                                       (:file "collector/metrics/v1/metrics_service")
+                                       (:file "collector/trace/v1/trace_service")))
+                         (:file "package")
+                         (:file "util")
+                         (:file "otel")
+                         (:file "exporter")
+                         (:file "span")
+                         (:file "auto-config"))))
   :description ""
   :in-order-to ((test-op (test-op "cl-opentelemetry/tests"))))
 
@@ -101,5 +101,6 @@
                :parachute
                :hunchentoot)
   :components ((:file "tests/otel")
-               (:file "tests/resource-attributes"))
+               (:file "tests/resource-attributes")
+               (:file "auto-config"))
   :perform (test-op (op c) (uiop:symbol-call :parachute :test :opentelemetry/tests)))
