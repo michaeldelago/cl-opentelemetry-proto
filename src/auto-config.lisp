@@ -149,21 +149,21 @@
             (otlp-insecure "OTEL_EXPORTER_OTLP_INSECURE" :type boolean)
             (otlp-headers "OTEL_EXPORTER_OTLP_HEADERS" :type plist)
             (otel-resource-attributes "OTEL_RESOURCE_ATTRIBUTES" :type plist))
-    (when sdk-disabled
-      (setf *sdk-disabled* t)
-      (return nil))
-    ;; Set up the resource with service name and default attributes
-    (setf *resource* (create-resource (append otel-resource-attributes
-                                              (list :service.name service-name
-                                                    :telemetry.sdk.language "common-lisp"
-                                                    :telemetry.sdk.name "cl-opentelemetry"
-                                                    :telemetry.sdk.version (asdf-version cl-opentelemetry)))))
+    (if (or sdk-disabled *sdk-disabled*)
+        (setf *sdk-disabled* t)
+        (progn
+          ;; Set up the resource with service name and default attributes
+          (setf *resource* (create-resource (append otel-resource-attributes
+                                                    (list :service.name service-name
+                                                          :telemetry.sdk.language "common-lisp"
+                                                          :telemetry.sdk.name "cl-opentelemetry"
+                                                          :telemetry.sdk.version (asdf-version cl-opentelemetry)))))
 
-    ;; Update the scope with the service name
-    (setf *scope* (otel.common:make-instrumentation-scope
-                   :name "opentelemetry-cl"
-                   :version (asdf-version cl-opentelemetry)
-                   :attributes (list :service.name service-name)))
+          ;; Update the scope with the service name
+          (setf *scope* (otel.common:make-instrumentation-scope
+                         :name "opentelemetry-cl"
+                         :version (asdf-version cl-opentelemetry)
+                         :attributes (list :service.name service-name)))
 
-    ;; Set up the tracer with the OTLP endpoint if provided
-    (setf *tracer* (make-tracer :export-fn (make-otlp-protobuf-exporter-fn otlp-endpoint otlp-headers :insecure otlp-insecure)))))
+          ;; Set up the tracer with the OTLP endpoint if provided
+          (setf *tracer* (make-tracer :export-fn (make-otlp-protobuf-exporter-fn otlp-endpoint otlp-headers :insecure otlp-insecure)))))))

@@ -11,9 +11,9 @@
    (exporter-thread :accessor exporter-thread
                     :initform nil
                     :documentation "The thread running the exporter loop.")
-   (otlp-endpoint :reader otlp-endpoint
-                  :initarg :otlp-endpoint
-                  :documentation "The OTLP HTTP endpoint URL for traces.")
+   (export-fn :reader export-fn
+              :initarg :export-fn
+              :documentation "The function used to export traces.")
    (max-spans-per-batch :initarg :max-spans-per-batch
                         :reader max-spans-per-batch
                         :initform 100
@@ -24,7 +24,7 @@
                    :documentation "Maximum time (in milliseconds) to wait before exporting a batch of spans."))
   (:documentation "Manages the asynchronous export of trace spans."))
 
-(defun make-tracer (otlp-endpoint &key (channel-buffer-size 100) (max-spans-per-batch 100) (export-timeout 5))
+(defun make-tracer (&key export-fn (channel-buffer-size 100) (max-spans-per-batch 100) (export-timeout 5))
   "Creates and returns a new TRACER instance.
 
   Args:
@@ -36,7 +36,7 @@
                  calispel:+null-queue+
                  (make-instance 'jpl-queues:bounded-fifo-queue :capacity channel-buffer-size))))
     (make-instance 'tracer
-                   :otlp-endpoint otlp-endpoint
+                   :export-fn export-fn
                    :channel (make-instance 'calispel:channel :buffer buf :name "Trace Export Channel")
                    :max-spans-per-batch max-spans-per-batch
                    :export-timeout export-timeout)))
@@ -50,10 +50,10 @@
         (when (and (exporter-thread tracer) (bt2:thread-alive-p (exporter-thread tracer)))
           (error "Exporter thread is already running for this tracer."))
         (setf (exporter-thread tracer)
-              (bt2:make-thread (serapeum:dynamic-closure '(*resource* *scope*) #'exporter-loop) :name "OTLP Exporter Thread")))
-      (do-run-exporter tracer export-fn))) ; Run in current thread if background is nil
+              (bt2:make-thread (serapeum:dynamic-closure '(*resource* *scope*) (lambda () (do-run-exporter tracer))) :name "OTLP Exporter Thread")))
+      (do-run-exporter tracer))) ; Run in current thread if background is nil
 
-(defmethod do-run-exporter ((tracer tracer) export-fn)
+(defmethod do-run-exporter ((tracer tracer))
   "Consumes serialized trace data from the specified CHANNEL and sends it
   via HTTP/protobuf to the OTLP-ENDPOINT. Batches spans before sending based on max spans per batch or timeout.
 
@@ -79,7 +79,7 @@
                        (>= (- (timestamp-seconds) last-export-time) (max-export-timeout tracer)))
                (when (> (length span-buffer) 0)
                  (log:debug "sending spans")
-                 (funcall export-fn span-buffer)
+                 (funcall (export-fn tracer) span-buffer)
 
                  (setf span-buffer nil)
                  (setf span-count 0)

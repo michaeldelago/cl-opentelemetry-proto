@@ -11,6 +11,7 @@
            #:*span*
            #:*trace-id*
            #:*tracer*
+           #:*sdk-disabled*
            #:call-with-span
            #:create-resource
            #:make-tracer
